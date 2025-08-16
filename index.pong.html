@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Neon Pong</title>
+  <style>
+    body {
+      margin: 0;
+      background: #000;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      height: 100vh;
+      color: #0ff;
+      font-family: Arial, sans-serif;
+    }
+    h1 {
+      margin: 10px;
+      text-shadow: 0 0 10px #0ff;
+    }
+    #score {
+      font-size: 20px;
+      margin-bottom: 10px;
+      text-shadow: 0 0 10px #ff0;
+    }
+    canvas {
+      background: radial-gradient(circle, #050505, #000);
+      box-shadow: 0 0 25px #0ff;
+      display: block;
+    }
+    #ui {
+      margin: 10px;
+      display: flex;
+      gap: 15px;
+    }
+    button {
+      background: #0ff;
+      border: none;
+      padding: 10px 20px;
+      font-size: 16px;
+      cursor: pointer;
+      border-radius: 6px;
+      box-shadow: 0 0 10px #0ff;
+      color: #000;
+      font-weight: bold;
+    }
+    #touchControls {
+      display: none;
+      width: 100%;
+      justify-content: space-between;
+      margin-top: 10px;
+    }
+    #touchControls button {
+      width: 48%;
+      font-size: 20px;
+      padding: 20px;
+    }
+    @media (max-width: 768px) {
+      #touchControls {
+        display: flex;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>Neon Pong</h1>
+  <div id="score">Player: 0 | AI: 0</div>
+  <div id="ui">
+    <button id="startBtn">Start</button>
+    <button id="closeBtn">Close</button>
+  </div>
+  <canvas id="pong" width="500" height="400"></canvas>
+  <div id="touchControls">
+    <button id="leftBtn">⬅️</button>
+    <button id="rightBtn">➡️</button>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("pong");
+    const ctx = canvas.getContext("2d");
+    let gameRunning = false;
+
+    // Scores
+    let playerScore = 0, aiScore = 0;
+
+    // Paddle
+    const paddleHeight = 10, paddleWidth = 80;
+    let player = { x: canvas.width/2 - paddleWidth/2, y: canvas.height - 20, dx: 6 };
+    let ai = { x: canvas.width/2 - paddleWidth/2, y: 10, dx: 4 };
+
+    // Ball
+    let ball = { x: canvas.width/2, y: canvas.height/2, radius: 8, dx: 3, dy: 3 };
+
+    // Controls
+    let leftPressed = false, rightPressed = false;
+    document.addEventListener("keydown", e => {
+      if (e.key === "ArrowLeft") leftPressed = true;
+      if (e.key === "ArrowRight") rightPressed = true;
+      if (e.key.toLowerCase() === "g") ai.dx = 1; // Cheat: weak AI
+    });
+    document.addEventListener("keyup", e => {
+      if (e.key === "ArrowLeft") leftPressed = false;
+      if (e.key === "ArrowRight") rightPressed = false;
+    });
+
+    // Touch controls
+    const leftBtn = document.getElementById("leftBtn");
+    const rightBtn = document.getElementById("rightBtn");
+    leftBtn.addEventListener("touchstart", () => leftPressed = true);
+    leftBtn.addEventListener("touchend", () => leftPressed = false);
+    rightBtn.addEventListener("touchstart", () => rightPressed = true);
+    rightBtn.addEventListener("touchend", () => rightPressed = false);
+
+    // Draw paddle
+    function drawPaddle(x, y) {
+      ctx.fillStyle = "#0ff";
+      ctx.shadowColor = "#0ff";
+      ctx.shadowBlur = 15;
+      ctx.fillRect(x, y, paddleWidth, paddleHeight);
+    }
+
+    // Draw ball
+    function drawBall() {
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI*2);
+      ctx.fillStyle = "#ff0";
+      ctx.shadowColor = "#ff0";
+      ctx.shadowBlur = 15;
+      ctx.fill();
+      ctx.closePath();
+    }
+
+    // Reset ball
+    function resetBall() {
+      ball.x = canvas.width/2;
+      ball.y = canvas.height/2;
+      ball.dx = 3 * (Math.random() > 0.5 ? 1 : -1);
+      ball.dy = 3 * (Math.random() > 0.5 ? 1 : -1);
+    }
+
+    function updateScore() {
+      document.getElementById("score").textContent = `Player: ${playerScore} | AI: ${aiScore}`;
+    }
+
+    function gameLoop() {
+      if (!gameRunning) return;
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+
+      // Draw
+      drawPaddle(player.x, player.y);
+      drawPaddle(ai.x, ai.y);
+      drawBall();
+
+      // Move player
+      if (leftPressed && player.x > 0) player.x -= player.dx;
+      if (rightPressed && player.x + paddleWidth < canvas.width) player.x += player.dx;
+
+      // Move AI
+      if (ball.x < ai.x + paddleWidth/2) ai.x -= ai.dx;
+      else ai.x += ai.dx;
+      if (ai.x < 0) ai.x = 0;
+      if (ai.x + paddleWidth > canvas.width) ai.x = canvas.width - paddleWidth;
+
+      // Move ball
+      ball.x += ball.dx;
+      ball.y += ball.dy;
+
+      // Wall bounce
+      if (ball.x + ball.radius > canvas.width || ball.x - ball.radius < 0) ball.dx = -ball.dx;
+
+      // Player paddle collision
+      if (ball.y + ball.radius > player.y &&
+          ball.x > player.x && ball.x < player.x + paddleWidth) {
+        ball.dy = -ball.dy;
+        ball.y = player.y - ball.radius;
+      }
+
+      // AI paddle collision
+      if (ball.y - ball.radius < ai.y + paddleHeight &&
+          ball.x > ai.x && ball.x < ai.x + paddleWidth) {
+        ball.dy = -ball.dy;
+        ball.y = ai.y + paddleHeight + ball.radius;
+      }
+
+      // Score reset
+      if (ball.y + ball.radius > canvas.height) {
+        aiScore++;
+        updateScore();
+        resetBall();
+      }
+      if (ball.y - ball.radius < 0) {
+        playerScore++;
+        updateScore();
+        resetBall();
+      }
+
+      requestAnimationFrame(gameLoop);
+    }
+
+    // Buttons
+    document.getElementById("startBtn").addEventListener("click", () => {
+      playerScore = 0; aiScore = 0; updateScore();
+      gameRunning = true;
+      resetBall();
+      gameLoop();
+    });
+    document.getElementById("closeBtn").addEventListener("click", () => {
+      gameRunning = false;
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      ctx.fillStyle = "#0ff";
+      ctx.font = "30px Arial";
+      ctx.fillText("Game Closed", canvas.width/2 - 80, canvas.height/2);
+    });
+  </script>
+</body>
+</html>
